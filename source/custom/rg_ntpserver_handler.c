@@ -162,9 +162,18 @@ static BOOL RollbackNtpServer(void)
 static void CleanupTableRow(netsnmp_tdata *table)
 {
     netsnmp_tdata_row *row;
+    int rowCount = 0;
+    CcspTraceInfo(("%s: entered\n", __FUNCTION__));
 
-	while ((row = netsnmp_tdata_row_first(table)) != NULL)
+    while ((row = netsnmp_tdata_row_first(table)) != NULL)
+    {
+        AnscFreeMemory(row->data);
+        row->data = NULL;
         netsnmp_tdata_remove_and_delete_row(table, row);
+        rowCount++;
+    }
+
+    CcspTraceInfo(("%s: removed %d row(s)\n", __FUNCTION__, rowCount));
 }
 
 static int LoadNtpServTable(netsnmp_tdata *table)
@@ -173,13 +182,19 @@ static int LoadNtpServTable(netsnmp_tdata *table)
     netsnmp_tdata_row *row;
     struct NTPServer *ntpServ;
     errno_t rc =-1;
+
+    CcspTraceInfo(("%s: entered\n", __FUNCTION__));
+
     if (!table)
         return FALSE;
 
     for (i = 0; i < NUM_NTPSERV; i++)
     {
         if ((ntpServ = AnscAllocateMemory(sizeof(struct NTPServer))) == NULL)
+        {
+            CcspTraceError(("%s: AnscAllocateMemory failed for ins %d\n", __FUNCTION__, i + 1));
             goto errout;
+        }
 
         rc = memset_s(ntpServ,sizeof(struct NTPServer), 0, sizeof(struct NTPServer));
         ERR_CHK(rc);
@@ -189,10 +204,13 @@ static int LoadNtpServTable(netsnmp_tdata *table)
          if(rc < EOK)
          {
                 ERR_CHK(rc);
+                CcspTraceError(("%s: sprintf_s failed for ins %d\n", __FUNCTION__, ntpServ->ins));
+                AnscFreeMemory(ntpServ);
                 goto errout;
           }
         if ((row = netsnmp_tdata_create_row()) == NULL)
         {
+            CcspTraceError(("%s: netsnmp_tdata_create_row failed for ins %d\n", __FUNCTION__, ntpServ->ins));
             AnscFreeMemory(ntpServ);
             goto errout;
         }
@@ -202,6 +220,7 @@ static int LoadNtpServTable(netsnmp_tdata *table)
         netsnmp_tdata_add_row(table, row);
     }
 
+    CcspTraceInfo(("%s: loaded %d row(s)\n", __FUNCTION__, NUM_NTPSERV));
     return TRUE;
 
 errout:

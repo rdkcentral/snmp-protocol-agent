@@ -550,7 +550,12 @@ CcspTableHelperRegisterMibHandler
     /* set column infor */
     table_info->min_column = pThisObject->uMinOid;
     table_info->max_column = pThisObject->uMaxOid;
-    netsnmp_tdata_register( reg, table_data, table_info);
+    if (netsnmp_tdata_register( reg, table_data, table_info) != SNMPERR_SUCCESS)
+    {
+        /* reg is freed by netsnmp_tdata_register on failure, do not reuse it */
+        AnscTraceError(("Failed to register table data for '%s'.\n", pThisObject->MibName));
+        return;
+    }
     /* register MIB cache */
     mibHandler = netsnmp_cache_handler_get(NULL);
     if (mibHandler) 
